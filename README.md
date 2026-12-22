@@ -430,6 +430,16 @@ answer[0].payment_status
 # 'SUCCESS'
 ```
 
+The answer also has to be about the payment the query named, the way a start's
+answer has to name the order it was asked about. A list for another service, or
+a payment reporting another `orderID` or `remoteID` than the request named,
+raises `ResponseMismatchError` -- which carries the field, the value asked about
+and the value answered -- rather than coming back as the answer to the query;
+like a start's match, it does not depend on `verify_responses`, and a
+verification failure is still reported first. An answer carrying no payment
+contradicts nothing and comes back as it is: the gateway has nothing to report
+about that payment yet.
+
 A request naming no payment -- neither identifier, or one holding nothing --
 raises `MissingReferenceError` before anything is sent, because at the gateway
 it would apply to nothing. Each request signs in its own declared order,

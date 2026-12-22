@@ -335,6 +335,13 @@ class Client:
         The gateway answers a query with the document it pushes as an ITN, so
         the answer comes back as a ``NotificationList`` and every payment in it
         verifies on its own; one that does not is refused rather than returned.
+
+        The answer then has to be about the payment the query named, the way a
+        start's answer has to name the order it was asked about: a list for
+        another service, or a payment reporting another ``orderID`` or
+        ``remoteID`` than the request named, raises ``ResponseMismatchError``
+        whether or not the client verifies digests. An answer carrying no
+        payment contradicts nothing and comes back as it is.
         """
         signed = self._operation(StatusRequest, request, fields)
         answer = NotificationList.from_xml(self.post(STATUS_PATH, signed.to_xml()))
@@ -344,6 +351,16 @@ class Client:
                     self._key, separator=self.separator, algorithm=self.algorithm
                 ):
                     raise ResponseVerificationError(notification)
+        self._match(answer, "serviceID", self.service_id, answer.service_id)
+        for notification in answer:
+            if _identifier(signed.order_id):
+                self._match(
+                    notification, "orderID", signed.order_id, notification.order_id
+                )
+            if _identifier(signed.remote_id):
+                self._match(
+                    notification, "remoteID", signed.remote_id, notification.remote_id
+                )
         return answer
 
     def notifications(self, payload: str | bytes) -> NotificationList:
@@ -433,7 +450,7 @@ class Client:
 
     def _match(
         self,
-        answer: _Document,
+        answer: Any,
         field: str,
         expected: str | None,
         found: str | None,

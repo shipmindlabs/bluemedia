@@ -115,9 +115,11 @@ def notification(**overrides: Any) -> Notification:
     return dataclasses.replace(message, **overrides) if overrides else message
 
 
-def status_answer(*notifications: Notification) -> str:
+def status_answer(
+    *notifications: Notification, service_id: str = SERVICE_ID
+) -> str:
     return NotificationList(
-        service_id=SERVICE_ID, notifications=notifications
+        service_id=service_id, notifications=notifications
     ).to_xml()
 
 
@@ -370,3 +372,57 @@ def test_status_verification_can_be_turned_off():
         status_answer(notification().signed(OTHER_KEY)), verify_responses=False
     )
     assert len(gateway.status(order_id="5555")) == 1
+
+
+def test_a_status_answer_about_another_order_is_refused():
+    gateway, _ = client(
+        status_answer(notification(order_id="5556").signed(KEY))
+    )
+    with pytest.raises(ResponseMismatchError) as excinfo:
+        gateway.status(order_id="5555")
+
+    assert isinstance(excinfo.value, GatewayError)
+    assert excinfo.value.field == "orderID"
+    assert excinfo.value.expected == "5555"
+    assert excinfo.value.found == "5556"
+
+
+def test_a_status_answer_about_another_remote_payment_is_refused():
+    gateway, _ = client(
+        status_answer(notification(remote_id="AB-2").signed(KEY))
+    )
+    with pytest.raises(ResponseMismatchError) as excinfo:
+        gateway.status(remote_id="AB-1")
+
+    assert excinfo.value.field == "remoteID"
+    assert excinfo.value.expected == "AB-1"
+    assert excinfo.value.found == "AB-2"
+
+
+def test_a_status_answer_for_another_service_is_refused():
+    gateway, _ = client(
+        status_answer(
+            notification(service_id="999").signed(KEY), service_id="999"
+        )
+    )
+    with pytest.raises(ResponseMismatchError) as excinfo:
+        gateway.status(order_id="5555")
+
+    assert excinfo.value.field == "serviceID"
+    assert excinfo.value.expected == SERVICE_ID
+    assert excinfo.value.found == "999"
+
+
+def test_the_status_match_does_not_depend_on_verification():
+    gateway, _ = client(
+        status_answer(notification(order_id="5556").signed(OTHER_KEY)),
+        verify_responses=False,
+    )
+    with pytest.raises(ResponseMismatchError) as excinfo:
+        gateway.status(order_id="5555")
+    assert excinfo.value.field == "orderID"
+
+
+def test_a_status_answer_carrying_no_payment_answers_the_query():
+    gateway, _ = client(status_answer())
+    assert len(gateway.status(order_id="5555")) == 0
