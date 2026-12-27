@@ -58,9 +58,12 @@ def filled(model: type):
     values = {}
     for field in dataclasses.fields(model):
         nested = field.metadata.get("model")
-        values[field.name] = (
-            filled(nested) if nested is not None else f"{spec(field)}-value"
-        )
+        if nested is not None:
+            values[field.name] = filled(nested)
+        elif field.name == "amount":
+            values[field.name] = "10.99"
+        else:
+            values[field.name] = f"{spec(field)}-value"
     return model(**values)
 
 

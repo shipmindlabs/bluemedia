@@ -9,6 +9,7 @@ import pytest
 from bluemedia import (
     TRANSACTION_FIELD_ORDER,
     TRANSACTION_INIT_FIELD_ORDER,
+    AmountFormatError,
     DuplicateElementError,
     MalformedXMLError,
     MissingElementError,
@@ -74,6 +75,42 @@ def test_declared_fields_are_exactly_the_signed_transaction_fields():
 def test_declared_response_fields_are_exactly_the_signed_response_fields():
     declared = [name for name in spec_names(TransactionInit) if name != "hash"]
     assert declared == list(TRANSACTION_INIT_FIELD_ORDER)
+
+
+@pytest.mark.parametrize(
+    "amount",
+    [
+        "10,99",
+        "-5.00",
+        "+5.00",
+        "1e3",
+        " 10.99",
+        "10.99\n",
+        "10.999",
+        ".99",
+        "10.",
+        "",
+    ],
+)
+def test_an_amount_the_gateway_cannot_read_is_refused(amount):
+    with pytest.raises(AmountFormatError) as excinfo:
+        TransactionStart(service_id="123456", order_id="5555", amount=amount)
+    assert isinstance(excinfo.value, ValueError)
+    assert excinfo.value.value == amount
+    assert repr(amount) in str(excinfo.value)
+
+
+@pytest.mark.parametrize("amount", ["10", "10.9", "10.99"])
+def test_a_plain_decimal_amount_is_kept_as_written(amount):
+    message = TransactionStart(
+        service_id="123456", order_id="5555", amount=amount
+    )
+    assert message.amount == amount
+
+
+def test_an_amount_the_gateway_sent_is_not_checked():
+    answer = dataclasses.replace(response(), amount="10,99")
+    assert TransactionInit.from_xml(answer.to_xml()).amount == "10,99"
 
 
 def test_a_response_parses_into_typed_attributes():

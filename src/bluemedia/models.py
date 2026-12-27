@@ -21,7 +21,8 @@ reported as an element the answer does not declare.
 
 Values stay text from the wire to the digest. The gateway signs the exact
 characters it sent, so ``10.90`` must not become a number that renders back as
-``10.9``.
+``10.9``. An amount on its way out is still checked for its form, because one
+written ``10,99`` would sign cleanly and be refused only by the gateway.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from bluemedia.signing import sign as _sign
 from bluemedia.signing import verify as _verify
 
 __all__ = [
+    "AmountFormatError",
     "DuplicateElementError",
     "MalformedXMLError",
     "MissingElementError",
@@ -53,6 +55,17 @@ __all__ = [
     "UnknownElementError",
     "XMLParseError",
 ]
+
+
+class AmountFormatError(ValueError):
+    """An amount is not written the way the gateway reads one."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+        super().__init__(
+            "an amount is digits, optionally followed by a dot and one or two "
+            f"digits, not {value!r}"
+        )
 
 
 class XMLParseError(ValueError):
@@ -96,6 +109,15 @@ class MissingElementError(XMLParseError):
         super().__init__(
             "required elements missing or empty: " + ", ".join(self.names)
         )
+
+
+_AMOUNT = re.compile(r"\A[0-9]+(?:\.[0-9]{1,2})?\Z")
+
+
+def _check_amount(value: Any) -> None:
+    """Refuse an amount the gateway would only refuse one round trip later."""
+    if not isinstance(value, str) or not _AMOUNT.match(value):
+        raise AmountFormatError(value)
 
 
 _DECLARATION = re.compile(r"^\s*<\?xml[^>]*\?>")
@@ -265,7 +287,8 @@ class TransactionStart(_Document):
     """A transaction request sent to the gateway.
 
     Only the service, the order and the amount are required; everything else is
-    optional and simply stays out of the document and out of the digest.
+    optional and simply stays out of the document and out of the digest. An
+    amount the gateway could not read raises ``AmountFormatError``.
     """
 
     XML_ROOT: ClassVar[str] = "transaction"
@@ -312,6 +335,9 @@ class TransactionStart(_Document):
         "paymentTokenExpirationDate"
     )
     hash: str | None = _optional("hash")
+
+    def __post_init__(self) -> None:
+        _check_amount(self.amount)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

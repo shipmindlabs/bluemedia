@@ -38,6 +38,7 @@ from bluemedia.itn import (
     decode_base64,
 )
 from bluemedia.models import (
+    AmountFormatError,
     DuplicateElementError,
     MalformedXMLError,
     MissingElementError,
@@ -85,6 +86,7 @@ from bluemedia.signing import (
 
 __all__ = [
     "AUTHORIZATION_CODE_LENGTH",
+    "AmountFormatError",
     "AuthorizationCodeError",
     "BLIK_GATEWAY_ID",
     "Base64DecodeError",
