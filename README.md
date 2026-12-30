@@ -85,6 +85,11 @@ print(request.verify("9dfc5eb3d1b2f4e0"))
 # True
 ```
 
+An amount is text: digits, optionally followed by a dot and one or two digits.
+Anything else -- `10,99`, `-5.00`, `1e3`, `10.999` -- raises `AmountFormatError`
+before the request is signed, for a start and for a partial refund alike, rather
+than being refused by the gateway one round trip later.
+
 The redirection URL is the whole point of the answer to a card or transfer
 payment: the payer goes there, pays at their bank, and returns to `returnURL`.
 The order is not paid at that moment, though. It is paid when the ITN arrives.

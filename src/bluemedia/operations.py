@@ -24,7 +24,7 @@ import uuid
 from dataclasses import dataclass
 from typing import ClassVar
 
-from bluemedia.models import _Document, _element, _optional
+from bluemedia.models import _check_amount, _Document, _element, _optional
 
 __all__ = [
     "CANCEL_FIELD_ORDER",
@@ -165,8 +165,10 @@ class RefundRequest(_Operation):
         # slots=True rebuilds the class, which leaves the cell a zero-argument
         # super() reads pointing at the class it replaced.
         _Operation.__post_init__(self)
-        if self.amount is not None and _blank(self.amount):
-            raise RefundAmountError(self.amount)
+        if self.amount is not None:
+            if _blank(self.amount):
+                raise RefundAmountError(self.amount)
+            _check_amount(self.amount)
 
     @property
     def partial(self) -> bool:

@@ -21,6 +21,7 @@ from bluemedia import (
     STATUS_PATH,
     SUCCESS,
     TRANSACTION_STATUS_FIELD_ORDER,
+    AmountFormatError,
     CancelRequest,
     CancelResponse,
     Client,
@@ -193,6 +194,24 @@ def test_a_blank_amount_reaches_no_transport():
     gateway, transport = client(refund_answer())
     with pytest.raises(RefundAmountError):
         gateway.refund(remote_id="AB-1", amount="")
+    assert transport.calls == []
+
+
+def test_a_refund_amount_written_with_a_comma_is_refused():
+    with pytest.raises(AmountFormatError) as excinfo:
+        RefundRequest(
+            service_id=SERVICE_ID,
+            message_id=MESSAGE_ID,
+            remote_id="AB-1",
+            amount="5,00",
+        )
+    assert excinfo.value.value == "5,00"
+
+
+def test_a_refund_amount_written_with_a_comma_reaches_no_transport():
+    gateway, transport = client(refund_answer())
+    with pytest.raises(AmountFormatError):
+        gateway.refund(remote_id="AB-1", amount="5,00")
     assert transport.calls == []
 
 
